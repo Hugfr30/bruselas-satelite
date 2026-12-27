@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>Bruselas por satélite</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Bruselas">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{box-sizing:border-box}
+html,body,#map{margin:0;width:100%;height:100%;height:100dvh}
+html{overflow:hidden}
+body{font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#15191e;overflow:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+#open{position:fixed;left:12px;top:12px;z-index:1100}
+button,.go{font:700 14px system-ui;border:0;border-radius:24px;padding:11px 16px;background:#fff;color:#15191e;box-shadow:0 2px 10px #0006;cursor:pointer;text-decoration:none;display:inline-block}
+#side{position:fixed;z-index:1200;top:0;bottom:0;bottom:env(safe-area-inset-bottom);left:0;width:min(360px,88vw);height:100%;height:100dvh;background:#fff;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;transform:translate3d(-105%,0,0);transition:transform .25s ease;box-shadow:4px 0 24px #0007;visibility:hidden}
+#side.on{transform:translate3d(0,0,0)}
+#side.on{visibility:visible}
+#side header{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;position:sticky;top:0;background:#fff}
+.row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border-radius:0;box-shadow:none;border-top:1px solid #eee;padding:10px 14px}
+.row small{display:block;font-weight:600}
+.ph{width:56px;height:56px;border-radius:50%;flex:none;background:#334 center/cover;display:grid;place-items:center;font-size:24px;border:3px solid var(--c,#fff);box-shadow:0 2px 8px #0008}
+.leaflet-tooltip.nom{font:700 13px system-ui;border:0;border-radius:6px;background:#111c;color:#fff;padding:4px 8px}.leaflet-tooltip.nom:before{display:none}
+.pop{text-align:center}.pop img{width:100%;height:140px;object-fit:cover;border-radius:10px}.pop h3{margin:8px 0 4px}
+.imp{display:inline-block;padding:3px 10px;border-radius:12px;background:var(--c);color:#111;font-weight:700}
+.pop .go{background:#1b63d8;color:#fff;margin:10px 0 2px}
+.item{display:flex;align-items:center;border-top:1px solid #eee}.item .row{border:0;flex:1}
+.vis{flex:none;margin-right:10px;width:44px;height:44px;padding:0;border:2px solid #9aa3ad;box-shadow:none;color:#9aa3ad;font-size:20px}
+.vis[aria-pressed=true]{background:#1f9d55;border-color:#1f9d55;color:#fff}.item.hecho .row{opacity:.5}
+.ph.hecho{--c:#1f9d55!important;filter:grayscale(1)}
+#cont{padding:0 14px 8px;margin:0;font-weight:600}
+#map{position:fixed;inset:0;height:auto}
+#open{top:calc(12px + env(safe-area-inset-top));left:calc(12px + env(safe-area-inset-left))}
+#side{padding-bottom:env(safe-area-inset-bottom);-webkit-overflow-scrolling:touch}
+#side header{padding-top:calc(12px + env(safe-area-inset-top))}
+.leaflet-bottom{padding-bottom:env(safe-area-inset-bottom)}
+button,.go{touch-action:manipulation;min-height:44px;-webkit-appearance:none}
+button{user-select:none;-webkit-user-select:none}
+.leaflet-container{width:100%;height:100%;background:#dce3e8;touch-action:pan-x pan-y}
+.leaflet-control-zoom a{width:44px!important;height:44px!important;line-height:44px!important}
+.leaflet-popup-content{margin:12px;width:min(220px,calc(100vw - 80px))}
+.leaflet-popup-content-wrapper{border-radius:14px}
+.leaflet-popup-close-button{padding:8px 10px!important;font-size:22px!important}
+@media (max-width:600px){
+  #open{font-size:15px;padding:12px 17px}
+  #side{width:min(380px,90vw)}
+  .row{min-height:68px;padding:9px 12px}
+  .vis{width:46px;height:46px;min-height:46px;margin-right:10px}
+  .ph{width:52px;height:52px}
+  .leaflet-tooltip.nom{font-size:11px;max-width:110px;white-space:normal;width:max-content;padding:3px 6px}
+  .pop img{height:100px}
+  .pop .go{display:block;padding:12px 10px}
+}
+@media (prefers-reduced-motion:reduce){#side{transition:none}}
+@media(max-width:600px){.leaflet-tooltip.nom{font-size:11px;max-width:110px;white-space:normal;width:max-content;padding:3px 6px}.pop img{height:100px}}
+</style></head><body>
+<div id="map"></div>
+<button id="open" aria-expanded="false">☰ Lista de sitios</button>
+<nav id="side"><header><b>Sitios</b><button id="close">✕ Cerrar</button></header><p id="cont" role="status"></p><div id="list"></div></nav>
+<script>
+// nombre, lat, lon, importancia, búsqueda de foto, emoji, lado de la etiqueta
+const P=[
+['Hotel Meininger',50.85125,4.33827,0,'','🏨','right'],
+['Grand Place',50.84679,4.35244,4,'Grand-Place Brussels','👑','left'],
+['Manneken Pis',50.84499,4.34999,2,'Manneken Pis','⛲','left'],
+['Galerías Saint-Hubert',50.84808,4.35525,3,'Royal Saint-Hubert Galleries','🛍️','top'],
+['Catedral de San Miguel y Santa Gúdula',50.8479,4.3601,3,'Cathedral of St. Michael and St. Gudula','⛪','right'],
+['Mont des Arts',50.8438,4.35707,3,'Mont des Arts Brussels','🌷','left'],
+['Palacio Real',50.842,4.36234,2,'Royal Palace of Brussels','🏛️','right'],
+['Parlamentarium',50.8393,4.3736,2,'Parlamentarium Brussels','🇪🇺','bottom'],
+['Atomium',50.89488,4.34155,3,'Atomium','⚛️','right'],
+['Sainte-Catherine',50.85065,4.34879,3,'Church of St. Catherine Brussels','🦐','top'],
+['Sablon',50.84115,4.35498,3,'Church of Our Blessed Lady of the Sablon','☕','bottom'],
+['Estación Central',50.8455,4.3571,1,'Brussels-Central railway station','🚆','right'],
+['Estación Bruxelles-Midi (Brussel-Zuid)',50.8357,4.3365,1,'Brussels-South railway station','🚄','bottom']];
+const I=[['Vuestro hotel','#fff'],['Solo para las excursiones','#9cc7ff'],['Si os sobra tiempo','#d9dde3'],['Muy recomendable','#ffd23f'],['Imprescindible','#ff7a59']];
+const map=L.map('map',{zoomControl:false,tap:true,preferCanvas:true,zoomAnimation:false,fadeAnimation:false,markerZoomAnimation:false});
+L.control.zoom({position:'bottomright'}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Imágenes © Esri · Fotos: Wikipedia'}).addTo(map);
+const foto=[],marks=[],side=document.getElementById('side'),open=document.getElementById('open');
+const menu=v=>{side.classList.toggle('on',v);open.setAttribute('aria-expanded',v)};
+open.onclick=()=>menu(true);document.getElementById('close').onclick=()=>menu(false);
+document.onkeydown=e=>{if(e.key=='Escape')menu(false)};
+let hechos=[];try{hechos=JSON.parse(window.localStorage.getItem('bxl-visitados'))||[]}catch{}
+const cuenta=()=>document.getElementById('cont').textContent='Visitados: '+hechos.length+' de '+(P.length-1)+' (marca con ✓)';
+const ph=i=>`<span class="ph${hechos.includes(P[i][0])?' hecho':''}" style="--c:${I[P[i][3]][1]};${foto[i]?`background-image:url('${foto[i]}')`:''}">${foto[i]?'':P[i][5]}</span>`;
+const icon=i=>L.divIcon({className:'',html:ph(i),iconSize:[56,56],iconAnchor:[28,28],popupAnchor:[0,-28]});
+const pop=i=>{const[n,la,lo,v]=P[i];return `<div class="pop" style="--c:${I[v][1]}">${foto[i]?`<img src="${foto[i]}" alt="">`:''}<h3>${n}</h3><span class="imp">${I[v][0]}</span><br><a class="go" style="color:#fff" target="_blank" rel="noopener" href="https://www.google.com/maps/search/?api=1&query=${la},${lo}">Abrir en Google Maps</a></div>`};
+function ver(i){menu(false);map.setView([P[i][1],P[i][2]],17,{animate:false});marks[i].openPopup()}
+P.forEach((p,i)=>{const o={right:[30,0],left:[-30,0],top:[0,-30],bottom:[0,30]}[p[6]];
+marks[i]=L.marker([p[1],p[2]],{icon:icon(i),title:p[0]}).addTo(map).bindPopup(pop(i),{minWidth:230,maxWidth:250}).bindTooltip(p[0],{permanent:true,direction:p[6],offset:o,className:'nom'});
+const b=document.createElement('button');b.className='row';b.onclick=()=>ver(i);const fila=document.createElement('div');fila.className='item';fila.append(b);document.getElementById('list').append(fila);
+let marca;if(i){marca=document.createElement('button');marca.className='vis';marca.textContent='✓';marca.setAttribute('aria-label','Visitado: '+p[0]);fila.append(marca)}
+const pinta=()=>b.innerHTML=ph(i)+`<span>${p[0]}<small>${I[p[3]][0]}</small></span>`;pinta();
+const estado=()=>{const h=hechos.includes(p[0]);fila.classList.toggle('hecho',h);if(marca)marca.setAttribute('aria-pressed',h)};estado();
+if(marca)marca.onclick=()=>{hechos=hechos.includes(p[0])?hechos.filter(n=>n!==p[0]):[...hechos,p[0]];try{window.localStorage.setItem('bxl-visitados',JSON.stringify(hechos))}catch{alert('Este navegador no permite guardar las marcas en este modo de navegación.')}estado();pinta();marks[i].setIcon(icon(i));cuenta()};
+if(p[4])fetch('https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&prop=pageimages&piprop=thumbnail&pithumbsize=500&gsrsearch='+encodeURIComponent(p[4])).then(r=>r.json()).then(d=>{const page=d?.query?.pages?Object.values(d.query.pages)[0]:null;const t=page?.thumbnail;if(t){foto[i]=t.source;marks[i].setIcon(icon(i));marks[i].setPopupContent(pop(i));pinta()}}).catch(()=>{})});
+cuenta();map.setView([50.8456,4.3553],innerWidth<600?15:16);
+</script></body></html>
